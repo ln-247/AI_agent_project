@@ -199,7 +199,8 @@ def execute_tool(call, db, email, confirm=confirm_action):
     
     return "Неизвестный инструмент"
 
-def run_agent(question, db, max_steps=5, confirm=confirm_action, trace=None):
+def run_agent(question, db, max_steps=5, confirm=confirm_action,
+              trace=None, verbose=True):
 
     if trace is None:
         trace = []
@@ -260,8 +261,11 @@ def run_agent(question, db, max_steps=5, confirm=confirm_action, trace=None):
 
             result = execute_tool(call, db, email, confirm)
 
-            print("Инструмент:", call["function"]["name"])
-            print("Результат:", result)
+            if verbose:
+                name = call["function"]["name"]
+                args = call["function"]["arguments"]
+
+                print(f"{step + 1}  {name}({args}) → {result}")
 
             messages.append({
                 "role": "tool",
@@ -271,12 +275,18 @@ def run_agent(question, db, max_steps=5, confirm=confirm_action, trace=None):
 
     return "Превышено допустимое количество шагов."
 
-def run_with_stats(question, db, confirm=confirm_action):
+def run_with_stats(question, db, confirm=confirm_action, verbose=True):
     trace = []
 
     start = time.perf_counter()
 
-    answer = run_agent(question, db, confirm=confirm, trace=trace)
+    answer = run_agent(
+        question,
+        db,
+        confirm=confirm,
+        trace=trace,
+        verbose=verbose
+    )
 
     duration = time.perf_counter() - start
 
@@ -303,6 +313,9 @@ def save_trace(result):
 
 
 if __name__ == "__main__":
+    print("Инструмент:", call["function"]["name"])
+    print("Результат:", result)
+
     db = create_db()
 
     question = input("Ваш вопрос: ")
