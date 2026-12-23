@@ -3,7 +3,8 @@ from pathlib import Path
 
 
 SHOP = Path(__file__).parent / "shop"
-
+TODAY = "2026-12-15"
+PAID_FROM = "2026-12-01"
 
 def create_db():
     db = sqlite3.connect(":memory:")
@@ -38,18 +39,108 @@ def get_order(db, email, order_id):
 
     return dict(row) if row else None
 
+def refund_amount(order):
+    if not order or order["status"] != "paid":
+        return 0
+
+    if order["start_date"] > TODAY:
+        return order["amount"]
+
+    if order["created_at"] >= PAID_FROM and order["progress_pct"] < 30:
+        return order["amount"]
+
+    return 0
+
+def confirm_action(message):
+    while True:
+        answer = input(f"{message} (да/нет) ").strip().lower()
+
+        if answer in ("да", "da", "дa", "dа", "lf"):
+            return True
+
+        if answer in ("нет", "net", "ytn"):
+            return False
+
+        print("Пожалуйста, введите «да» или «нет».")
+
+def refund(db, email, order_id, confirm):
+    if not email:
+        return "Укажите email покупателя."
+
+    order = get_order(db, email, order_id)
+
+    if not order:
+        return "Заказ не найден."
+
+    if order["status"] == "refunded":
+        return "Возврат уже оформлен."
+
+    amount = refund_amount(order)
+
+    if amount == 0:
+        return "По правилам магазина возврат недоступен."
+
+    if not confirm(f"Вернуть {amount} ₽ по заказу {order_id}?"):
+        return "Возврат отменён."
+
+    with db:
+        db.execute("""
+            INSERT INTO refunds (order_id, amount, created_at, reason)
+            VALUES (?, ?, ?, ?)
+        """, (order_id, amount, TODAY, "По запросу покупателя"))
+
+        db.execute("""
+            UPDATE orders SET status = 'refunded' WHERE id = ?
+        """, (order_id,))
+
+    return f"Возврат {amount} ₽ оформлен. Деньги поступят на карту за 5–10 рабочих дней."
+
+def issue_certificate(db, email, order_id, confirm):
+    if not email:
+        return "Укажите email покупателя."
+
+    order = get_order(db, email, order_id)
+
+    if not order:
+        return "Заказ не найден."
+
+    certificate = db.execute(
+        "SELECT created_at FROM certificates WHERE order_id = ?",
+        (order_id,)
+    ).fetchone()
+
+    if certificate:
+        return f"Сертификат уже выдан {certificate['created_at']}."
+
+    if order["status"] != "paid":
+        return "Сертификат доступен только по оплаченному заказу."
+
+    if order["progress_pct"] < 80:
+        return f"Пройдено {order['progress_pct']}%. Для сертификата нужно минимум 80%."
+
+    if not confirm(f"Выдать сертификат по заказу {order_id}?"):
+        return "Выдача отменена."
+
+    with db:
+        db.execute(
+            "INSERT INTO certificates (order_id, created_at) VALUES (?, ?)",
+            (order_id, TODAY)
+        )
+
+    return f"Сертификат по курсу «{order['title']}» выдан {TODAY}."
+
+
 if __name__ == "__main__":
     db = create_db()
 
     email = input("Введите email: ").strip().lower()
 
-    if email:
-        orders = find_orders(db, email)
+    while True:
+        order_id = input("Номер заказа (Enter для выхода): ").strip().upper()
 
-        if not orders:
-            print("Заказы не найдены")
+        if not order_id:
+            break
 
-        for order_id in orders:
-            print(get_order(db, email, order_id))
+        print(issue_certificate(db, email, order_id, confirm_action))
 
     db.close()

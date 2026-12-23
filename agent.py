@@ -4,7 +4,14 @@ import urllib.request
 import re
 from dotenv import load_dotenv
 
-from tools import create_db, find_orders, get_order
+from tools import (
+    create_db,
+    find_orders,
+    get_order,
+    refund,
+    confirm_action,
+    issue_certificate
+)
 
 
 load_dotenv()
@@ -65,6 +72,46 @@ TOOLS = [
                 "required": ["order_id"]
             }
         }
+    },
+        {
+        "type": "function",
+        "function": {
+            "name": "refund",
+            "description": (
+                "Оформить возврат по явной просьбе покупателя. "
+                "Не вызывать для справочных вопросов."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "order_id": {
+                        "type": "string",
+                        "description": "Номер заказа"
+                    }
+                },
+                "required": ["order_id"]
+            }
+        }
+    },
+        {
+        "type": "function",
+        "function": {
+            "name": "issue_certificate",
+            "description": (
+                "Выдать сертификат по запросу покупателя. "
+                "Если сертификат уже выдан, получить дату выдачи."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "order_id": {
+                        "type": "string",
+                        "description": "Номер заказа"
+                    }
+                },
+                "required": ["order_id"]
+            }
+        }
     }
 ]
 
@@ -82,6 +129,18 @@ SYSTEM_PROMPT = """
 По вашему вопросу лучше обратиться в службу поддержки. Напишите на support@example.com."
 Будь вежливым и дружелюбным, но не придумывай информацию о заказах и курсах.
 Не забывай здороваться в начале беседы.
+
+Для оформления возврата используй инструмент refund.
+Оформляй возврат только по явной просьбе покупателя.
+Если номер заказа неизвестен, уточни его у покупателя.
+Не сообщай об успешном возврате без подтверждения
+успешного выполнения инструмента.
+Если пользователь отменил возврат, не повторяй попытку.
+
+Для выдачи сертификата по явной просьбе покупателя
+используй инструмент issue_certificate.
+Не сообщай о выдаче сертификата без подтверждения инструмента.
+Если пользователь отказался от выдачи, не повторяй попытку.
 """
 
 def extract_email(question):
@@ -92,7 +151,7 @@ def extract_email(question):
 
     return emails.pop() if len(emails) == 1 else None
 
-def execute_tool(call, db, email):
+def execute_tool(call, db, email, confirm=confirm_action):
     name = call["function"]["name"]
     args = json.loads(call["function"]["arguments"])
 
@@ -106,9 +165,24 @@ def execute_tool(call, db, email):
         order = get_order(db, email, args["order_id"])
         return order or "Заказ не найден"
 
+    if name == "refund":
+        return refund(db, email, args.get("order_id"), confirm)
+
+    if name == "issue_certificate":
+        return issue_certificate(db, email, args.get("order_id"), confirm)
+
+    
     return "Неизвестный инструмент"
 
-def run_agent(question, db, max_steps=5):
+def run_agent(question, db, max_steps=5, confirm=confirm_action):
+
+    email_match = re.search(r"[\w.+-]+@[\w.-]+\.\w+", question)
+
+    if email_match and not email_match.group().isascii():
+        return (
+            "В адресе электронной почты обнаружены нелатинские символы. "
+            "Пожалуйста, проверьте раскладку клавиатуры и повторите запрос."
+        )
 
     email = extract_email(question)
 
@@ -131,7 +205,7 @@ def run_agent(question, db, max_steps=5):
 
         for call in calls:
 
-            result = execute_tool(call, db, email)
+            result = execute_tool(call, db, email, confirm)
 
             print("Инструмент:", call["function"]["name"])
             print("Результат:", result)
