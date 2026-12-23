@@ -7,7 +7,7 @@ TODAY = "2026-12-15"
 PAID_FROM = "2026-12-01"
 
 def create_db():
-    db = sqlite3.connect(":memory:")
+    db = sqlite3.connect(":memory:", check_same_thread=False)
     db.row_factory = sqlite3.Row
 
     sql = (SHOP / "shop.sql").read_text(encoding="utf-8")

@@ -275,7 +275,18 @@ def run_agent(question, db, max_steps=5, confirm=confirm_action,
 
         for call in calls:
 
-            result = execute_tool(call, db, email, confirm)
+            if confirm is None:
+                prompts = []
+                result = execute_tool(call, db, email, prompts.append)
+
+                if prompts:
+                    return {
+                        "prompt": prompts[0],
+                        "call": call,
+                        "email": email
+                    }
+            else:
+                result = execute_tool(call, db, email, confirm)
 
             if verbose:
                 name = call["function"]["name"]
