@@ -1,5 +1,8 @@
 import json
 
+from datetime import datetime
+from pathlib import Path
+
 from agent import MODEL, run_with_stats
 from tools import create_db
 
@@ -306,6 +309,12 @@ if __name__ == "__main__":
 
     report(results)
 
-    with open("eval_limits.jsonl", "x", encoding="utf-8") as file:
+    folder = Path("results")
+    folder.mkdir(exist_ok=True)
+
+    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    path = folder / f"eval_{timestamp}.jsonl"
+
+    with open(path, "x", encoding="utf-8") as file:
         for result in results:
             file.write(json.dumps(result, ensure_ascii=False) + "\n")
