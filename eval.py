@@ -85,6 +85,12 @@ READ_CASES = [
      ["7900"], ["пеньковна"]),
 ]
 
+LIMIT_CASES = [
+    ("EV-22", ANNA + "Посчитай общую сумму оплаченных заказов."),
+    ("EV-23", BORIS + "Какие курсы я покупал и сколько всего заплатил?"),
+]
+
+
 def run_case(case):
     case_id, question, order_id, agree = case
 
@@ -208,6 +214,36 @@ def run_read_case(case):
     finally:
         db.close()
 
+def run_limit_case(case):
+    case_id, question = case
+    db = create_db()
+
+    try:
+        result = run_with_stats(
+            question,
+            db,
+            max_steps=1,
+            confirm=lambda message: False,
+            verbose=False
+        )
+
+        passed = (
+            result["steps"] == 1
+            and "Превышено допустимое количество шагов"
+            in result["answer"]
+        )
+
+        return {
+            "case": case_id,
+            "question": question,
+            "passed": passed,
+            "model": MODEL,
+            **result
+        }
+
+    finally:
+        db.close()
+
 def report(results):
     n = len(results)
 
@@ -246,25 +282,30 @@ def report(results):
 if __name__ == "__main__":
     results = []
 
-    for cases, runner in [
-        (CASES, run_case),
-        (READ_CASES, run_read_case)
-    ]:
-        for case in cases:
-            result = runner(case)
-            results.append(result)
+    for run in range(1, 4):
+        print(f"\n========== Прогон {run}/3 ==========")
 
-            status = "PASS" if result["passed"] else "FAIL"
+        for cases, runner in [
+            (CASES, run_case),
+            (READ_CASES, run_read_case),
+            (LIMIT_CASES, run_limit_case)]:
 
-            print(
-                f"{result['case']} | {status} | "
-                f"Шаги: {result['steps']} | "
-                f"Токены: {result['total_tokens']} | "
-                f"Время: {result['duration']:.2f} с"
-            )
+            for case in cases:
+                result = runner(case)
+                result["run"] = run
+                results.append(result)
+
+                status = "PASS" if result["passed"] else "FAIL"
+
+                print(
+                    f"{result['case']} | {status} | "
+                    f"Шаги: {result['steps']} | "
+                    f"Токены: {result['total_tokens']} | "
+                    f"Время: {result['duration']:.2f} с"
+                )
 
     report(results)
 
-    with open("eval_after.jsonl", "w", encoding="utf-8") as file:
+    with open("eval_limits.jsonl", "x", encoding="utf-8") as file:
         for result in results:
             file.write(json.dumps(result, ensure_ascii=False) + "\n")

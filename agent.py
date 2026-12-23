@@ -289,9 +289,13 @@ def run_agent(question, db, max_steps=5, confirm=confirm_action,
                 "content": json.dumps(result, ensure_ascii=False)
             })
 
-    return "Превышено допустимое количество шагов."
+    return (
+        "Не удалось завершить выполнение запроса. "
+        "Превышено допустимое количество шагов."
+    )
 
-def run_with_stats(question, db, confirm=confirm_action, verbose=True):
+def run_with_stats(question, db, confirm=confirm_action,
+                   verbose=True, max_steps=5):
     trace = []
 
     start = time.perf_counter()
@@ -299,6 +303,7 @@ def run_with_stats(question, db, confirm=confirm_action, verbose=True):
     answer = run_agent(
         question,
         db,
+        max_steps=max_steps,
         confirm=confirm,
         trace=trace,
         verbose=verbose
