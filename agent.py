@@ -2,7 +2,12 @@ import json
 import os
 import urllib.request
 import re
+import time
+
+import urllib.error
+
 from dotenv import load_dotenv
+from datetime import datetime
 
 from tools import (
     create_db,
@@ -25,7 +30,7 @@ def chat(messages, tools=None):
         "model": MODEL,
         "messages": messages,
         "stream": False,
-        "chat_template_kwargs": {"enable_thinking": False},
+        "thinking": {"type": "disabled"},
         "max_tokens": 512
     }
 
@@ -141,6 +146,26 @@ SYSTEM_PROMPT = """
 используй инструмент issue_certificate.
 Не сообщай о выдаче сертификата без подтверждения инструмента.
 Если пользователь отказался от выдачи, не повторяй попытку.
+
+Подтверждение возврата и выдачи сертификата реализовано
+внутри соответствующих инструментов.
+
+Если пользователь явно просит выполнить действие
+и нужный заказ однозначно определён, сразу вызывай
+соответствующий инструмент.
+
+Не запрашивай подтверждение самостоятельно в тексте ответа.
+Инструмент сам запросит подтверждение у пользователя.
+
+Если найдено несколько заказов на один курс,
+учитывай их статус при выборе заказа для действия.
+Для выдачи сертификата подходит оплаченный заказ
+с прогрессом не менее 80%.
+
+Если подходит только один заказ, используй его
+без дополнительных уточнений.
+Если подходят несколько заказов, попроси пользователя
+уточнить номер заказа.
 """
 
 def extract_email(question):
@@ -174,7 +199,10 @@ def execute_tool(call, db, email, confirm=confirm_action):
     
     return "Неизвестный инструмент"
 
-def run_agent(question, db, max_steps=5, confirm=confirm_action):
+def run_agent(question, db, max_steps=5, confirm=confirm_action, trace=None):
+
+    if trace is None:
+        trace = []
 
     email_match = re.search(r"[\w.+-]+@[\w.-]+\.\w+", question)
 
@@ -193,12 +221,37 @@ def run_agent(question, db, max_steps=5, confirm=confirm_action):
 
     for step in range(max_steps):
 
-        response = chat(messages, TOOLS)
+        try:
+            response = chat(messages, TOOLS)
+
+        except urllib.error.HTTPError as error:
+            return f"API модели вернул ошибку HTTP {error.code}."
+
+        except TimeoutError:
+            return "Истекло время ожидания ответа модели."
+
+        except urllib.error.URLError:
+            return "Не удалось подключиться к модели. Проверьте доступность API."
+
+        
         message = response["choices"][0]["message"]
 
         messages.append(message)
 
         calls = message.get("tool_calls")
+
+        usage = response.get("usage") or {}
+
+        trace.append({
+            "step": step + 1,
+            "tools": [
+                call["function"]["name"]
+                for call in (calls or [])
+            ],
+            "prompt_tokens": usage.get("prompt_tokens"),
+            "completion_tokens": usage.get("completion_tokens"),
+            "total_tokens": usage.get("total_tokens")
+        })
 
         if not calls:
             return message.get("content")
@@ -218,13 +271,49 @@ def run_agent(question, db, max_steps=5, confirm=confirm_action):
 
     return "Превышено допустимое количество шагов."
 
+def run_with_stats(question, db, confirm=confirm_action):
+    trace = []
+
+    start = time.perf_counter()
+
+    answer = run_agent(question, db, confirm=confirm, trace=trace)
+
+    duration = time.perf_counter() - start
+
+    tokens = [step["total_tokens"] for step in trace]
+
+    return {
+        "answer": answer,
+        "duration": round(duration, 3),
+        "steps": len(trace),
+        "total_tokens": sum(tokens) if tokens and None not in tokens else None,
+        "trace": trace
+    }
+
+def save_trace(result):
+    record = {
+        "timestamp": datetime.now().isoformat(timespec="seconds"),
+        "model": MODEL,
+        **result
+    }
+
+    with open("traces.jsonl", "a", encoding="utf-8") as file:
+        file.write(json.dumps(record, ensure_ascii=False) + "\n")
+
+
+
 if __name__ == "__main__":
     db = create_db()
 
     question = input("Ваш вопрос: ")
 
-    answer = run_agent(question, db)
+    result = run_with_stats(question, db)
+    save_trace(result)
 
-    print("Ответ агента:", answer)
+    print("Ответ агента:", result["answer"])
+    print("Время:", result["duration"], "сек.")
+    print("Количество шагов:", result["steps"])
+    print("Всего токенов:", result["total_tokens"])
+    print("Трейс:", result["trace"])
 
     db.close()
