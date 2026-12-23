@@ -1,0 +1,264 @@
+/* Основная страница */
+
+.block-container {
+    max-width: 1560px;
+    padding: 2rem 4% 5rem;
+}
+
+[data-testid="stHeader"] {
+    background: transparent;
+}
+
+[data-testid="stAppViewContainer"] {
+    background: #101114;
+}
+
+h2, h3 {
+    letter-spacing: -0.7px;
+}
+
+
+/* Логотип */
+
+.brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 29px;
+    font-weight: 800;
+    letter-spacing: -1.3px;
+    color: #f5f5fa;
+    margin-bottom: 16px;
+}
+
+.brand i {
+    display: grid;
+    place-items: center;
+    width: 42px;
+    height: 42px;
+    background: #d1fa78;
+    border-radius: 13px;
+    color: #141514;
+    font-size: 32px;
+    font-style: normal;
+}
+
+
+/* Главный баннер */
+
+.hero {
+    position: relative;
+    overflow: hidden;
+    padding: 44px 40px;
+    border-radius: 26px;
+    background:
+        radial-gradient(
+            ellipse at 95% 110%,
+            #6653ac 0%,
+            transparent 58%
+        ),
+        #242035;
+    border: 1px solid #403955;
+    color: #d9d6e8;
+    margin-bottom: 14px;
+}
+
+.hero::after {
+    content: "";
+    position: absolute;
+    width: 310px;
+    height: 310px;
+    right: -85px;
+    top: -15px;
+    border: 1px solid #d1fa78;
+    border-radius: 50%;
+    box-shadow:
+        0 0 0 18px #b4a1ff22,
+        0 0 0 36px #b4a1ff22,
+        0 0 0 54px #b4a1ff22,
+        0 0 0 72px #b4a1ff22;
+    transform: rotate(-35deg) scaleY(0.55);
+    pointer-events: none;
+}
+
+.hero > * {
+    position: relative;
+    z-index: 1;
+}
+
+.hero small {
+    color: #c4b5fd;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 2.5px;
+}
+
+.headline {
+    font-size: clamp(30px, 3.2vw, 52px);
+    line-height: 1.08;
+    font-weight: 750;
+    letter-spacing: -1.8px;
+    color: white;
+    margin: 20px 0;
+}
+
+.headline em {
+    color: #d1fa78;
+    font-style: normal;
+}
+
+
+/* Карточки курсов */
+
+[class*="st-key-course_"] {
+    background: #1b1d23;
+    border-radius: 22px;
+    transition: transform 0.2s ease;
+}
+
+[class*="st-key-course_"]:hover {
+    transform: translateY(-4px);
+}
+
+.cover {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    overflow: hidden;
+    height: 130px;
+    padding: 22px;
+    border-radius: 15px;
+    color: #191923;
+}
+
+.cover::after {
+    content: "";
+    position: absolute;
+    width: 155px;
+    height: 155px;
+    right: -35px;
+    bottom: -80px;
+    border: 1px solid #19192355;
+    border-radius: 50%;
+    box-shadow:
+        0 0 0 12px #19192312,
+        0 0 0 24px #19192312,
+        0 0 0 36px #19192312;
+}
+
+.cover b {
+    font-size: 40px;
+    letter-spacing: -2px;
+}
+
+.cover span {
+    position: absolute;
+    top: 14px;
+    right: 14px;
+    background: #ffffff70;
+    padding: 5px 10px;
+    border-radius: 30px;
+    font-size: 11px;
+    font-weight: 600;
+    z-index: 1;
+}
+
+.tone0 {
+    background: #b4a1ff;
+}
+
+.tone1 {
+    background: #d1fa78;
+}
+
+.tone2 {
+    background: #93d7f4;
+}
+
+.tone3 {
+    background: #ffbca5;
+}
+
+.course-title {
+    font-size: 20px;
+    font-weight: 650;
+    line-height: 1.25;
+    letter-spacing: -0.6px;
+    margin-top: 18px;
+    min-height: 52px;
+    color: #f5f5fa;
+}
+
+.meta {
+    font-size: 13px;
+    color: #a3a5b3;
+}
+
+.price {
+    font-size: 23px;
+    font-weight: 700;
+    margin-top: 15px;
+    color: #f5f5fa;
+}
+
+
+/* Кнопки */
+
+.stButton button {
+    border-radius: 12px;
+    border-color: #41434e;
+    transition: all 0.2s ease;
+}
+
+.stButton button:hover {
+    border-color: #b4a1ff;
+    color: #c4b5fd;
+}
+
+
+/* Чат поддержки */
+
+.st-key-support {
+    background: #191b21;
+    border-radius: 22px;
+    padding: 8px;
+}
+
+[data-testid="stChatMessage"] {
+    border-radius: 15px;
+}
+
+[data-testid="stChatMessage"] p {
+    font-size: 14px;
+    line-height: 1.6;
+}
+
+[data-testid="stChatInput"] {
+    border-radius: 16px;
+}
+
+[data-testid="stExpander"] {
+    border-radius: 12px;
+}
+
+
+/* Небольшие экраны */
+
+@media (max-width: 850px) {
+    .hero {
+        padding: 28px 22px;
+    }
+
+    .hero::after {
+        opacity: 0.3;
+    }
+
+    .headline {
+        font-size: 30px;
+    }
+
+    .course-title {
+        min-height: auto;
+    }
+}

@@ -1,147 +1,314 @@
+from datetime import date
+from html import escape
+from pathlib import Path
+
 import streamlit as st
 
-from agent import run_with_stats, execute_tool, save_trace
-from tools import create_db
+from agent import (
+    execute_tool,
+    extract_email,
+    run_with_stats,
+    save_trace
+)
+
+from tools import create_db, get_courses
 
 
 st.set_page_config(
-    page_title="Поддержка магазина курсов",
-    page_icon="🎓"
+    page_title="Вектор · Онлайн-школа",
+    page_icon="↗",
+    layout="wide"
 )
 
-st.title("🎓 Поддержка онлайн-школы")
-st.caption("Заказы · Возвраты · Сертификаты")
+st.html(Path(__file__).with_name("styles.css"))
 
 
-# Состояние пользовательской сессии
+# Состояние сессии
 
-if "db" not in st.session_state:
-    st.session_state.db = create_db()
+s = st.session_state
 
-if "messages" not in st.session_state:
-    st.session_state.messages = []
+if "db" not in s:
+    s.db = create_db()
+    s.messages = []
+    s.pending = None
+    s.email = None
 
-if "pending" not in st.session_state:
-    st.session_state.pending = None
+
+# Оформление курсов
+
+labels = {
+    "open": "Открыт набор",
+    "running": "Идёт обучение",
+    "finished": "Завершён"
+}
+
+marks = [
+    "Py", "SQL", "K8s", "ML", "Git",
+    "Σ", "AI", ">_", "Py+", "LLM"
+]
 
 
-# Боковая панель
+# Окно с описанием курса
 
-with st.sidebar:
-    st.header("О помощнике")
+@st.dialog("Программа курса")
+def details(course):
+    st.subheader(course["title"])
+    st.markdown(course["details"])
 
-    st.write(
-        "Я помогу найти ваши заказы, узнать прогресс "
-        "обучения, оформить возврат или получить сертификат."
+
+# Каталог
+
+def catalog(chat_open):
+
+    st.html("""
+        <div class="hero">
+            <small>ОНЛАЙН-ШКОЛА / ВЕКТОР</small>
+
+            <div class="headline">
+                Знания, которые<br>
+                задают <em>направление.</em>
+            </div>
+
+            <div>
+                Программирование, анализ данных
+                и искусственный интеллект
+            </div>
+        </div>
+    """)
+
+    st.subheader("Каталог курсов")
+
+    selected = st.radio(
+        "Статус",
+        ["Все", *labels.values()],
+        horizontal=True,
+        label_visibility="collapsed"
     )
 
-    st.info(
-        "Для поиска заказов укажите email "
-        "в тексте вопроса."
-    )
+    courses = get_courses(s.db)
 
-    if st.button("Новая сессия", use_container_width=True):
-        st.session_state.db.close()
-        st.session_state.clear()
+    if selected != "Все":
+        courses = [
+            c for c in courses
+            if labels[c["status"]] == selected
+        ]
+
+    n = 2 if chat_open else 3
+
+    for i, c in enumerate(courses):
+
+        if i % n == 0:
+            cols = st.columns(n)
+
+        with cols[i % n], st.container(
+            border=True,
+            key=f"course_{c['id']}"
+        ):
+
+            start = date.fromisoformat(
+                c["start_date"]
+            ).strftime("%d.%m.%Y")
+
+            price = f"{c['price']:,}".replace(",", " ")
+
+            st.html(f"""
+                <div class="cover tone{i % 4}">
+                    <b>{marks[c['id'] - 1]}</b>
+                    <span>{labels[c['status']]}</span>
+                </div>
+
+                <div class="course-title">
+                    {escape(c['title'])}
+                </div>
+
+                <div class="meta">
+                    Старт {start} · 8 недель
+                </div>
+
+                <div class="price">
+                    {price} ₽
+                </div>
+            """)
+
+            if st.button(
+                "Подробнее ↗",
+                key=f"more_{c['id']}",
+                use_container_width=True
+            ):
+                details(c)
+
+
+# Поддержка
+
+def support():
+
+    st.subheader("Поддержка")
+
+    if st.button("Новая сессия"):
+        s.db.close()
+        s.clear()
         st.rerun()
 
-
-# История сообщений
-
-for message in st.session_state.messages:
-    with st.chat_message(message["role"]):
-        st.markdown(message["content"])
-
-        if "stats" in message:
-            stats = message["stats"]
-
-            with st.expander("Статистика выполнения"):
-                col1, col2, col3 = st.columns(3)
-
-                col1.metric("Шаги", stats["steps"])
-                col2.metric("Токены", stats["total_tokens"])
-                col3.metric("Время", f'{stats["duration"]:.2f} с')
-
-                st.json(stats["trace"])
-
-
-# Подтверждение действия
-
-if st.session_state.pending:
-    pending = st.session_state.pending
-
-    col1, col2 = st.columns(2)
-
-    accepted = col1.button(
-        "Подтвердить",
-        type="primary",
-        use_container_width=True
+    st.caption(
+        s.email or "Укажите email в первом вопросе о заказах."
     )
 
-    rejected = col2.button(
-        "Отменить",
-        use_container_width=True
-    )
+    # История переписки
 
-    if accepted or rejected:
-        st.session_state.messages.append({
-            "role": "user",
-            "content": "Подтверждаю" if accepted else "Отменить"
-        })
-        result = execute_tool(
-            pending["call"],
-            st.session_state.db,
-            pending["email"],
-            confirm=lambda message: (
-                accepted and message == pending["prompt"]
+    with st.container(height=390):
+
+        if not s.messages:
+            st.write(
+                "Здравствуйте! 👋 Помогу найти заказ, "
+                "оформить возврат или получить сертификат."
             )
+
+        for msg in s.messages:
+
+            with st.chat_message(msg["role"]):
+                st.markdown(msg["content"])
+
+                if "stats" in msg:
+                    r = msg["stats"]
+
+                    with st.expander("Статистика"):
+                        st.caption(
+                            f"Шагов {r['steps']} · "
+                            f"Токенов {r['total_tokens'] or 0} · "
+                            f"{r['duration']:.2f} с"
+                        )
+
+                        st.json(r["trace"])
+
+    # Подтверждение операции
+
+    p = s.pending
+
+    if p:
+        yes, no = st.columns(2)
+
+        accepted = yes.button(
+            "Подтвердить",
+            type="primary"
         )
 
-        st.session_state.messages.append({
-            "role": "assistant",
-            "content": result
+        rejected = no.button("Отменить")
+
+        if accepted or rejected:
+
+            result = execute_tool(
+                p["call"],
+                s.db,
+                p["email"],
+                confirm=lambda message: (
+                    accepted and message == p["prompt"]
+                )
+            )
+
+            s.messages.append({
+                "role": "user",
+                "content": (
+                    "Подтверждаю" if accepted
+                    else "Отменяю"
+                )
+            })
+
+            s.messages.append({
+                "role": "assistant",
+                "content": result
+            })
+
+            s.pending = None
+            st.rerun()
+
+    # Новый вопрос
+
+    question = st.chat_input(
+        "Задайте вопрос…",
+        disabled=bool(p)
+    )
+
+    if question:
+
+        email = extract_email(question)
+
+        if "@" in question:
+
+            if not email or not email.isascii():
+                st.error(
+                    "Проверьте адрес и укажите "
+                    "один email латиницей."
+                )
+                return
+
+            if s.email and email != s.email:
+                st.warning(
+                    "Для смены email начните новую сессию."
+                )
+                return
+
+            s.email = email
+
+        query = question
+
+        if s.email and not email:
+            query = f"Моя почта {s.email}. {question}"
+
+        s.messages.append({
+            "role": "user",
+            "content": question
         })
 
-        st.session_state.pending = None
+        with st.spinner("Проверяю…"):
+            result = run_with_stats(
+                query,
+                s.db,
+                confirm=None,
+                verbose=False
+            )
+
+        save_trace(result)
+
+        answer = result["answer"]
+
+        if isinstance(answer, dict):
+            s.pending = answer
+            answer = answer["prompt"]
+
+        s.messages.append({
+            "role": "assistant",
+            "content": answer or "Нет ответа",
+            "stats": result
+        })
+
         st.rerun()
 
 
-# Новый вопрос
+# Главная страница
 
-question = st.chat_input(
-    "Введите ваш вопрос...",
-    disabled=st.session_state.pending is not None
+logo, toggle = st.columns([3, 1])
+
+logo.html(
+    '<div class="brand"><i>↗</i> Вектор</div>'
 )
 
-if question:
-    st.session_state.messages.append({
-        "role": "user",
-        "content": question
-    })
+opened = toggle.toggle(
+    "Поддержка",
+    value=True
+)
 
-    with st.chat_message("user"):
-        st.markdown(question)
+if opened:
 
-    with st.spinner("Обрабатываю запрос..."):
-        result = run_with_stats(
-            question,
-            st.session_state.db,
-            confirm=None,
-            verbose=False
-        )
+    left, right = st.columns([2, 1], gap="large")
 
-    save_trace(result)
+    with left:
+        catalog(True)
 
-    answer = result["answer"]
+    with right, st.container(
+        key="support",
+        border=True
+    ):
+        support()
 
-    if isinstance(answer, dict):
-        st.session_state.pending = answer
-        answer = answer["prompt"]
-
-    st.session_state.messages.append({
-        "role": "assistant",
-        "content": answer or "Не удалось получить ответ.",
-        "stats": result
-    })
-
-    st.rerun()
+else:
+    catalog(False)

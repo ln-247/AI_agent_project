@@ -129,6 +129,33 @@ def issue_certificate(db, email, order_id, confirm):
 
     return f"Сертификат по курсу «{order['title']}» выдан {TODAY}."
 
+def get_courses(db):
+    text = (SHOP / "courses.md").read_text(encoding="utf-8")
+
+    descriptions = {}
+
+    for section in text.split("\n## ")[1:]:
+        title, _, body = section.partition("\n")
+        descriptions[title.strip()] = body.strip()
+
+    rows = db.execute("""
+        SELECT id, title, price, start_date, status
+        FROM courses
+        ORDER BY CASE status
+            WHEN 'open' THEN 1
+            WHEN 'running' THEN 2
+            ELSE 3
+        END, start_date
+    """)
+
+    return [
+        {
+            **dict(row),
+            "details": descriptions.get(row["title"], "")
+        }
+        for row in rows
+    ]
+
 
 if __name__ == "__main__":
     db = create_db()
