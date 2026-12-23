@@ -265,6 +265,6 @@ if __name__ == "__main__":
 
     report(results)
 
-    with open("eval_before.jsonl", "w", encoding="utf-8") as file:
+    with open("eval_after.jsonl", "w", encoding="utf-8") as file:
         for result in results:
             file.write(json.dumps(result, ensure_ascii=False) + "\n")
