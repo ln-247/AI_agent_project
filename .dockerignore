@@ -1,0 +1,13 @@
+.git
+.gitignore
+.env
+.env.*
+.venv
+__pycache__
+*.pyc
+*.jsonl
+notebooks
+.vscode
+.idea
+README.md
+REPORT.md

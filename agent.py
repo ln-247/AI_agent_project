@@ -339,7 +339,9 @@ def save_trace(result):
         **result
     }
 
-    with open("traces.jsonl", "a", encoding="utf-8") as file:
+    path = os.getenv("TRACE_PATH", "traces.jsonl")
+
+    with open(path, "a", encoding="utf-8") as file:
         file.write(json.dumps(record, ensure_ascii=False) + "\n")
 
 

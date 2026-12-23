@@ -1,0 +1,35 @@
+services:
+  agent:
+    build: .
+    image: vector-agent:1.0
+    container_name: vector-agent
+
+    ports:
+      - "127.0.0.1:8501:8501"
+
+    env_file:
+      - .env
+
+    environment:
+      TRACE_PATH: /logs/traces.jsonl
+
+    read_only: true
+
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+
+    volumes:
+      - agent_logs:/logs
+
+    mem_limit: 1g
+    cpus: 1.0
+    pids_limit: 128
+
+    cap_drop:
+      - ALL
+
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  agent_logs:
