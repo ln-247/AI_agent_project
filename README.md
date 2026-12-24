@@ -34,30 +34,29 @@
 ### Структура проекта
 ```
 AI_agent_project/
-├── .streamlit/
-│   └── config.toml
+├── .streamlit/ 
+│   └── config.toml             #Оформление Streamlit
 ├── notebooks/
-│   └── connections.ipynb
+│   └── connections.ipynb       #Первые эксперименты с моделями и инструментами
 ├── results/
 ├── shop/
-│   ├── shop.sql
-│   ├── rules.md
-│   └── courses.md
-├── agent.py
-├── tools.py
-├── app.py
-├── styles.css
-├── eval.py
-├── requirements.txt
-├── Dockerfile
-├── compose.yaml
-├── README.md
-└── REPORT.md
+│   ├── shop.sql                #База: покупатели, курсы, заказы, возвраты, сертификаты.
+│   ├── rules.md                #Правила магазина
+│   └── courses.md              #Описания курсов
+├── agent.py                    #Агентный цикл и взаимодействие с LLM
+├── tools.py                    #Инструменты агента
+├── app.py                      #Веб-интерфейс на Streamlit
+├── styles.css                  #Стили интерфейса веб-версии
+├── eval.py                     #Тестовые сценарии и автоматизация оценки агента
+├── requirements.txt            #Зависимости Python
+├── Dockerfile                  #Сборка образа Docker
+├── compose.yaml                #Конфигурация контейнера и ограничений для безопасности
+├── .dockerignore               #Исключения из сборки Docker
+├── .gitignore                  #Исключения из отслеживания Git
+├── .gitattributes              #Настройки окончания строк
+├── README.md                   #Описание проекта и инструкции запуска
+└── REPORT.md                   #Отчет о реализации и результатах экспериментов
 ```
-shop.sql - база: покупатели, курсы, заказы, возвраты, сертификаты. Загрузка: командой из первой строки файла  
-rules.md - правила магазина  
-courses.md - описания курсов  
-
 
 
 ### Установка и настройка
