@@ -218,6 +218,14 @@ def support():
                 "content": result
             })
 
+            save_trace({
+                "event": "confirmation",
+                "tool": p["call"]["function"]["name"],
+                "prompt": p["prompt"],
+                "accepted": accepted,
+                "result": result
+            })
+
             s.pending = None
             st.rerun()
 

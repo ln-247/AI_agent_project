@@ -137,7 +137,14 @@ SYSTEM_PROMPT = """
 
 Для оформления возврата используй инструмент refund.
 Оформляй возврат только по явной просьбе покупателя.
-Если номер заказа неизвестен, уточни его у покупателя.
+
+Если покупатель указал название курса, но не указал номер
+заказа, найди его заказы с помощью find_orders и получи
+информацию о них через get_order.
+Определи подходящий заказ по названию курса и статусу.
+Если однозначно определить заказ невозможно,
+попроси покупателя уточнить номер.
+
 Не сообщай об успешном возврате без подтверждения
 успешного выполнения инструмента.
 Если пользователь отменил возврат, не повторяй попытку.
@@ -194,23 +201,36 @@ def extract_email(question):
 
 def execute_tool(call, db, email, confirm=confirm_action):
     name = call["function"]["name"]
-    args = json.loads(call["function"]["arguments"])
+
+    try:
+        args = json.loads(call["function"].get("arguments"))
+    except (json.JSONDecodeError, TypeError):
+        return "Некорректные аргументы. Передай JSON-объект."
+
+    if not isinstance(args, dict):
+        return "Аргументы должны быть JSON-объектом."
 
     if not email:
         return "Необходимо уточнить email покупателя"
+
+    if name in {"get_order", "refund", "issue_certificate"}:
+        order_id = args.get("order_id")
+
+        if not isinstance(order_id, str) or not order_id.strip():
+            return "Укажи непустой номер заказа в поле order_id."
 
     if name == "find_orders":
         return find_orders(db, email)
 
     if name == "get_order":
-        order = get_order(db, email, args["order_id"])
+        order = get_order(db, email, order_id)
         return order or "Заказ не найден"
 
     if name == "refund":
-        return refund(db, email, args.get("order_id"), confirm)
+        return refund(db, email, order_id, confirm)
 
     if name == "issue_certificate":
-        return issue_certificate(db, email, args.get("order_id"), confirm)
+        return issue_certificate(db, email, order_id, confirm)
 
     
     return "Неизвестный инструмент"
@@ -290,7 +310,7 @@ def run_agent(question, db, max_steps=5, confirm=confirm_action,
 
             if verbose:
                 name = call["function"]["name"]
-                args = call["function"]["arguments"]
+                args = call["function"].get("arguments")
 
                 print(f"{step + 1}  {name}({args}) → {result}")
 
